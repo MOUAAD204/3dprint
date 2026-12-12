@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة المنتجات | Print3D</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<script defer src="/admin.js"></script></head>
+<body class="admin">
+<header><div class="wrap nav"><a class="brand" href="/"><img src="/logo.svg" alt=""><span dir="ltr">Print<span>3D</span></span></a><a href="/" class="cart-button">الرجوع للمتجر</a></div></header>
+<main class="wrap">
+<div class="admin-heading"><h1>إدارة المنتجات</h1><button class="button primary" id="new" disabled>إضافة منتج</button></div>
+<p id="admin-status" role="status" tabindex="-1">كنحمّلو المنتجات…</p>
+<div class="admin-layout">
+<section aria-label="المنتجات" class="admin-list" id="product-list"></section>
+<section class="editor" id="editor" hidden>
+<h2 id="editor-title">إضافة منتج</h2>
+<form id="product-form">
+<label>اسم المنتج<input name="name" required maxlength="80"></label>
+<label>الفئة<select name="category"><option value="desk">المنزل والمكتب</option><option value="gifts">الهدايا والميداليات</option><option value="parts">قطع الغيار</option><option value="auto">إكسسوارات السيارات</option><option value="fdm">طابعات الخيوط (FDM)</option><option value="resin">طابعات الراتنج (MSLA)</option><option value="home-decor">ديكور المنزل</option><option value="office-organization">تنظيم المكتب</option><option value="gifts-personalized">الهدايا الشخصية</option><option value="lamps-lighting">المصابيح والإضاءة</option><option value="phone-accessories">إكسسوارات الهواتف</option><option value="gaming-accessories">إكسسوارات Gaming</option><option value="tools-repair">التنظيم والإصلاح</option><option value="educational-toys">الألعاب التعليمية</option><option value="plant-accessories">إكسسوارات النباتات</option><option value="pet-accessories">الحيوانات الأليفة</option></select></label>
+<label>الثمن بالدرهم<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" inputmode="decimal" placeholder="خليه فارغ إذا كان الثمن حسب الطلب"></label>
+<label>الوصف<textarea name="description" maxlength="500" rows="3"></textarea></label>
+<details><summary>مواصفات المنتج (اختياري)</summary>
+<label>المرجع (SKU)<input name="spec-sku" maxlength="100"></label>
+<label>المادة<input name="spec-mat" maxlength="100"></label>
+<label>الأبعاد<input name="spec-dims" maxlength="100"></label>
+<label>الموديلات المتوافقة<input name="spec-compat" maxlength="100"></label>
+</details>
+<details><summary>ترجمة المنتج (اختياري)</summary>
+<label>الاسم بالفرنسية<input name="nameFr" maxlength="80" lang="fr" dir="ltr"></label>
+<label>الوصف بالفرنسية<textarea name="descriptionFr" maxlength="500" rows="3" lang="fr" dir="ltr"></textarea></label>
+<label>الاسم بالإنجليزية<input name="nameEn" maxlength="80" lang="en" dir="ltr"></label>
+<label>الوصف بالإنجليزية<textarea name="descriptionEn" maxlength="500" rows="3" lang="en" dir="ltr"></textarea></label>
+</details>
+<div id="existing-media"></div>
+<label>زيد صور<input type="file" name="images" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>
+<label>زيد فيديوهات<input type="file" name="videos" accept="video/mp4,video/webm" multiple></label>
+<small>حتى لـ6 صور و3 فيديوهات للمنتج. 5 ميغابايت للصورة و20 للفيديو و25 للمجموع في كل حفظ. أول صورة كتظهر فواجهة الكتالوج.</small>
+<p id="editor-status" role="status"></p>
+<div class="actions"><button type="submit" class="button primary">حفظ المنتج</button><button type="button" class="cart-button" id="cancel">إلغاء</button></div>
+</form>
+</section>
+</div>
+</main></body></html>
