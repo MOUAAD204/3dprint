@@ -2062,18 +2062,37 @@
         .limit(250);
       if (error || !Array.isArray(data)) return;
       if (data.length === 0) return;
+      const catLabels = {
+        'car-accessories': 'إكسسوارات السيارات',
+        'home-decor': 'ديكور المنزل',
+        'office-organization': 'تنظيم المكتب',
+        'gifts-personalized': 'الهدايا والمنتجات الشخصية',
+        'lamps-lighting': 'المصابيح والإضاءة',
+        'phone-accessories': 'إكسسوارات الهواتف',
+        'gaming-accessories': 'إكسسوارات Gaming',
+        'tools-repair': 'أدوات التنظيم والإصلاح',
+        'educational-toys': 'الألعاب التعليمية',
+        'plants-accessories': 'إكسسوارات النباتات',
+        'pet-accessories': 'الحيوانات الأليفة'
+      };
       const mapped = data.map(p => ({
         sku: p.sku,
-        name: p.name_ar,
-        cat: p.category_slug,
-        catAr: p.category_slug,
+        name_ar: p.name_ar,
+        name_fr: p.name_fr,
+        name_en: p.name_en,
+        cat_slug: p.category_slug,
+        cat_ar: catLabels[p.category_slug] || p.category_slug,
+        cat_fr: p.category_slug,
+        cat_en: p.category_slug,
         mat: p.material_code,
         grams: Number(p.filament_grams),
         hours: Number(p.print_hours),
         price: Number(p.price_mad),
         dims: p.dimensions_mm,
-        desc: p.short_desc_ar,
-        fullDesc: p.full_desc_ar,
+        prep: p.prep_days,
+        compat: p.compatibility || '',
+        short_ar: p.short_desc_ar,
+        full_ar: p.full_desc_ar,
         tested: p.print_test_status === 'tested',
         featured: p.is_featured,
         customizable: p.is_customizable,
