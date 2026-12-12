@@ -48,6 +48,10 @@ def main():
         rows = list(csv.DictReader(stream))
     if len(rows) != 100:
         raise SystemExit(f"Expected 100 products, received {len(rows)}")
+    legacy_catalog = json.loads((ROOT / "data" / "catalog_250.json").read_text(encoding="utf-8"))
+    legacy_skus = {product["sku"] for product in legacy_catalog}
+    storefront_skus = {row["sku"] for row in rows}
+    retired_skus = sorted(legacy_skus - storefront_skus)
 
     products = []
     for row in rows:
@@ -185,6 +189,13 @@ def main():
         + ", hidden = false, is_active = true;"
     )
     statements.append("")
+    if retired_skus:
+        statements.append(
+            "UPDATE public.products SET is_active = false WHERE sku IN (\n"
+            + ",\n".join(quote(sku) for sku in retired_skus)
+            + ");"
+        )
+        statements.append("")
     statements.append(
         "INSERT INTO public.coupons (code, discount_type, discount_value, min_order_mad, is_active) "
         "VALUES ('MARHABA10', 'percent', 10, 100, true) "

@@ -1,6 +1,7 @@
 import csv
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -49,6 +50,11 @@ assert len({p["category_slug"] for p in storefront_products}) == 11, "Storefront
 product_insert = seed_sql.split("INSERT INTO public.products (", 1)[1].split(") VALUES", 1)[0]
 assert "internal_cost_mad" in product_insert and "estimated_profit_mad" in product_insert, \
     "Storefront seed must populate the legacy schema's required private cost columns"
+retirement_sql = seed_sql.split("UPDATE public.products SET is_active = false WHERE sku IN (", 1)[1].split(");", 1)[0]
+retired_skus = set(re.findall(r"'(P3D-[^']+)'", retirement_sql))
+expected_retired_skus = {product["sku"] for product in products} - set(source_products)
+assert retired_skus == expected_retired_skus, \
+    "Storefront seed must deactivate only legacy catalog products outside the curated 100"
 material_costs = {"PLA": 250, "PLA+": 260, "PETG": 280, "ABS": 280, "ASA": 300, "TPU": 350}
 for product in storefront_products:
     assert product["material_code"] in material_costs, f"Unknown material: {product['sku']}"
