@@ -1,7 +1,7 @@
 -- Print3D Morocco: Full Production PostgreSQL / Supabase Schema
 -- Covers all 27+ tables, foreign keys, indexes, and Row Level Security (RLS)
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. Roles & Profiles
 CREATE TABLE IF NOT EXISTS roles (
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS roles (
 INSERT INTO roles (name) VALUES ('customer'), ('admin'), ('operator') ON CONFLICT (name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE NOT NULL,
   phone TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS materials (
 
 -- 3. Products, Images, Variants
 CREATE TABLE IF NOT EXISTS products (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   sku TEXT UNIQUE NOT NULL,
   slug TEXT UNIQUE NOT NULL,
   name_ar TEXT NOT NULL,
@@ -102,7 +102,7 @@ SELECT
 FROM products WHERE is_active = true;
 
 CREATE TABLE IF NOT EXISTS product_images (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   storage_path TEXT NOT NULL,
   alt_text TEXT,
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS product_images (
 );
 
 CREATE TABLE IF NOT EXISTS product_variants (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   variant_type TEXT NOT NULL CHECK (variant_type IN ('color', 'size', 'material')),
   label_ar TEXT NOT NULL,
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
 
 -- 4. Addresses, Favorites, Reviews, Coupons
 CREATE TABLE IF NOT EXISTS addresses (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   label TEXT NOT NULL,
   city TEXT NOT NULL,
@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS favorites (
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS shipping_zones (
 
 -- 6. Orders & Order Items (11 Moroccan workflow stages)
 CREATE TABLE IF NOT EXISTS orders (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_number TEXT UNIQUE NOT NULL,
   user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   customer_name TEXT NOT NULL,
@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS idx_orders_number_phone ON orders(order_number, customer_phone);
 
 CREATE TABLE IF NOT EXISTS order_items (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   product_id UUID REFERENCES products(id) ON DELETE SET NULL,
   sku TEXT NOT NULL,
@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 -- 7. Filament Inventory & Movements (Anti-double-deduction constraint)
 CREATE TABLE IF NOT EXISTS filament_inventory (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   material_code TEXT NOT NULL REFERENCES materials(code),
   brand TEXT NOT NULL,
   color_name TEXT NOT NULL,
@@ -254,7 +254,7 @@ VALUES ('PRINTER-Main-01', 'طباعة ثلاثية الأبعاد FDM احتر�
 ON CONFLICT DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS print_jobs (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_item_id UUID REFERENCES order_items(id) ON DELETE SET NULL,
   order_number TEXT,
   product_name TEXT NOT NULL,
@@ -276,7 +276,7 @@ CREATE TABLE IF NOT EXISTS print_jobs (
 );
 
 CREATE TABLE IF NOT EXISTS inventory_movements (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   spool_id UUID NOT NULL REFERENCES filament_inventory(id) ON DELETE CASCADE,
   print_job_id UUID UNIQUE REFERENCES print_jobs(id) ON DELETE SET NULL,
   movement_type TEXT NOT NULL CHECK (movement_type IN ('purchase', 'print_deduction', 'waste', 'failed_print', 'adjustment')),
@@ -287,7 +287,7 @@ CREATE TABLE IF NOT EXISTS inventory_movements (
 
 -- 9. Financials, Invoices, Custom Requests, Audit Logs
 CREATE TABLE IF NOT EXISTS production_costs (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id UUID REFERENCES orders(id) ON DELETE CASCADE,
   estimated_cost_mad NUMERIC(10,2) NOT NULL,
   actual_cost_mad NUMERIC(10,2),
@@ -298,7 +298,7 @@ CREATE TABLE IF NOT EXISTS production_costs (
 );
 
 CREATE TABLE IF NOT EXISTS expenses (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   category TEXT NOT NULL CHECK (category IN ('filament', 'electricity', 'maintenance', 'packing', 'shipping', 'marketing', 'other')),
   description TEXT NOT NULL,
   amount_mad NUMERIC(10,2) NOT NULL,
@@ -306,7 +306,7 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 
 CREATE TABLE IF NOT EXISTS invoices (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_number TEXT UNIQUE NOT NULL,
   order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -314,7 +314,7 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 
 CREATE TABLE IF NOT EXISTS custom_requests (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   request_number TEXT UNIQUE NOT NULL,
   user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   customer_name TEXT NOT NULL,
@@ -331,7 +331,7 @@ CREATE TABLE IF NOT EXISTS custom_requests (
 );
 
 CREATE TABLE IF NOT EXISTS quotations (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   custom_request_id UUID NOT NULL REFERENCES custom_requests(id) ON DELETE CASCADE,
   quoted_price_mad NUMERIC(10,2) NOT NULL,
   estimated_grams NUMERIC(8,2),
@@ -342,7 +342,7 @@ CREATE TABLE IF NOT EXISTS quotations (
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   body TEXT NOT NULL,
@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
   action TEXT NOT NULL,
   target_table TEXT NOT NULL,

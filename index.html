@@ -10,6 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    window.SUPABASE_URL = 'https://xhrkggkwhhmrceslrmhb.supabase.co';
+    window.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhocmtnZ2t3aGhtcmNlc2xybWhiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNzU2MzQsImV4cCI6MjExMjY1MTYzNH0.-PwQI815GToiqEak0Jj0agVmldQDp27i6nZCkq2Z7pg';
+    window.supabaseClient = window.supabase
+      ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY)
+      : null;
+  </script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1167,7 +1175,7 @@
       renderCart();
     }
 
-    function submitOrder(e) {
+    async function submitOrder(e) {
       e.preventDefault();
       if (state.cart.length === 0) return showToast('أضف منتجات إلى السلة أولاً');
       const city = document.getElementById('checkout-city').value;
@@ -1177,7 +1185,31 @@
       const discount = state.coupon ? Math.round(subtotal * (state.coupon.pct / 100)) : 0;
       const total = subtotal - discount + shipping;
       const internalCost = state.cart.reduce((s, i) => s + (ADMIN_COSTS[i.sku]?.cost || i.unitPrice * 0.45) * i.qty, 0);
-      const orderNum = 'P3D-' + Math.floor(100000 + Math.random() * 900000);
+      let orderNum = 'P3D-' + Math.floor(100000 + Math.random() * 900000);
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient.functions.invoke('create-order', {
+            body: {
+              items: state.cart.map(it => ({
+                sku: it.sku,
+                quantity: it.qty,
+                selected_material: it.mat,
+                selected_color: it.color,
+                selected_size: it.size || 'standard'
+              })),
+              customer_name: document.getElementById('ord-name').value.trim(),
+              customer_phone: document.getElementById('ord-phone').value.trim(),
+              city,
+              shipping_address: document.getElementById('ord-addr').value.trim(),
+              customer_notes: document.getElementById('ord-notes').value.trim(),
+              coupon_code: state.coupon?.code || null
+            }
+          });
+          if (!error && data?.order_number) orderNum = data.order_number;
+        } catch (_) {
+          // Keep the local checkout available if the hosted order service is temporarily unavailable.
+        }
+      }
       const order = {
         orderNumber: orderNum,
         userId: state.customer?.id || null,
@@ -1315,8 +1347,37 @@
       const p1 = document.getElementById('reg-password').value;
       const p2 = document.getElementById('reg-password2').value;
       if (p1 !== p2) return showToast('كلمتا المرور غير متطابقتين');
+      if (!email) return showToast('البريد الإلكتروني مطلوب لتسجيل الحساب');
       if (state.users.some(u => u.phone === phone || (email && u.email === email))) {
         return showToast('يوجد حساب مسجل بالفعل بنفس رقم الهاتف أو البريد');
+      }
+      if (window.supabaseClient) {
+        window.supabaseClient.auth.signUp({
+          email,
+          password: p1,
+          options: { data: { full_name: name, phone, city, address } }
+        }).then(({ data, error }) => {
+          if (error) return showToast(error.message);
+          const authUser = data.user;
+          if (!authUser) return showToast('تحقق من بريدك الإلكتروني لتأكيد الحساب');
+          const user = {
+            id: authUser.id,
+            name,
+            phone,
+            email,
+            city,
+            address,
+            password: '',
+            createdAt: new Date().toLocaleDateString('ar-MA')
+          };
+          state.users.push(user);
+          state.customer = user;
+          saveStoreState();
+          renderCustomerAccount();
+          prefillCheckoutFromCustomer();
+          showToast('تم إنشاء الحساب وتسجيل الدخول بنجاح');
+        });
+        return;
       }
       const user = {
         id: 'USR-' + Date.now().toString(36).toUpperCase(),
@@ -1336,6 +1397,32 @@
       e.preventDefault();
       const ident = document.getElementById('login-identifier').value.trim().toLowerCase();
       const pass = document.getElementById('login-password').value;
+      if (window.supabaseClient && ident.includes('@')) {
+        window.supabaseClient.auth.signInWithPassword({ email: ident, password: pass }).then(({ data, error }) => {
+          if (error) return showToast(error.message);
+          const authUser = data.user;
+          const metadata = authUser?.user_metadata || {};
+          const user = {
+            id: authUser.id,
+            name: metadata.full_name || ident,
+            phone: metadata.phone || '',
+            email: ident,
+            city: metadata.city || '',
+            address: metadata.address || '',
+            password: '',
+            createdAt: new Date().toLocaleDateString('ar-MA')
+          };
+          state.users = state.users.some(u => u.id === user.id)
+            ? state.users
+            : [...state.users, user];
+          state.customer = user;
+          saveStoreState();
+          renderCustomerAccount();
+          prefillCheckoutFromCustomer();
+          showToast(`مرحباً بك، ${user.name}`);
+        });
+        return;
+      }
       const user = state.users.find(u => (u.phone === ident || (u.email && u.email === ident)) && u.password === pass);
       if (!user) return showToast('بيانات الدخول غير صحيحة');
       state.customer = user;
@@ -1346,6 +1433,7 @@
     }
 
     function logoutCustomer() {
+      if (window.supabaseClient) window.supabaseClient.auth.signOut();
       state.customer = null;
       saveStoreState();
       renderCustomerAccount();
@@ -1966,6 +2054,39 @@
     }
 
     // Init
+    async function syncProductsFromSupabase() {
+      if (!window.supabaseClient) return;
+      const { data, error } = await window.supabaseClient
+        .from('public_products_view')
+        .select('*')
+        .limit(250);
+      if (error || !Array.isArray(data)) return;
+      if (data.length === 0) return;
+      const mapped = data.map(p => ({
+        sku: p.sku,
+        name: p.name_ar,
+        cat: p.category_slug,
+        catAr: p.category_slug,
+        mat: p.material_code,
+        grams: Number(p.filament_grams),
+        hours: Number(p.print_hours),
+        price: Number(p.price_mad),
+        dims: p.dimensions_mm,
+        desc: p.short_desc_ar,
+        fullDesc: p.full_desc_ar,
+        tested: p.print_test_status === 'tested',
+        featured: p.is_featured,
+        customizable: p.is_customizable,
+        colors: [],
+        stock: p.stock_status
+      }));
+      PRODUCTS.splice(0, PRODUCTS.length, ...mapped);
+    }
+
+    window.addEventListener('storage', () => {
+      if (window.supabaseClient) syncProductsFromSupabase();
+    });
+
     loadStoreState();
     applyDynamicSettings();
     renderCategories();
@@ -1973,6 +2094,10 @@
     renderCart();
     renderCustomerAccount();
     lucide.createIcons();
+    syncProductsFromSupabase().then(() => {
+      renderCategories();
+      renderProducts();
+    });
   </script>
 </body>
 </html>
