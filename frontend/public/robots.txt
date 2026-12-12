@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /admin
-Sitemap: https://print3d.example/sitemap.xml
+Disallow: /3dprint/admin
+Disallow: /3dprint/account
+Sitemap: https://mouaad204.github.io/3dprint/sitemap.xml

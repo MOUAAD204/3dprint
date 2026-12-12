@@ -1,26 +1,50 @@
 # Print3D
 
-نسخة من ملفات متجر Print3D. واجهة المتجر كتخدم بالعربية والفرنسية والإنجليزية، والطلبات كتتم عبر واتساب.
+Print3D is an Arabic-first, mobile-friendly storefront for made-to-order FDM 3D-printed products in Morocco. It includes a 100-product catalog, French and English interface options, cash-on-delivery checkout, order tracking, custom-print requests, customer accounts, and an admin interface backed by Supabase.
 
-- `public/` فيه صفحات المصدر والصور والفيديو.
-- `worker/` فيه كود المتجر والبناء وصفحات المنتجات.
-- `dist/server/index.js` هو Cloudflare Worker جاهز من ناحية البناء.
-- `backup/catalog.json` نسخة احتياطية من الكتالوج. الصور والفيديوهات اللي كيشير ليها الكتالوج داخل `public/`.
-- واجهة المتجر كتجيب الكتالوج من `/api/catalog`. بلا R2، كيستعمل Worker الكتالوج المضمّن فالمصدر.
+## Local development
 
-## البناء
+```sh
+npm ci
+```
 
-من داخل مجلد المشروع شغّل `node worker/build.mjs`. ما كايناش حزم npm خاصك تثبّتها للبناء.
+Copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then run:
 
-## الرفع على Cloudflare Workers
+```sh
+npm run dev
+```
 
-1. سجّل الدخول إلى Cloudflare باستخدام `npx wrangler login`.
-2. شغّل `node worker/build.mjs` ثم `npx wrangler deploy`.
-3. من بعد أول نشر، اضبط `PUBLIC_ORIGIN` على عنوان Worker، وعاود البناء والنشر لتحديث الروابط الأساسية وصفحات المنتجات.
-4. إلا ربطتي دومين جديد، حدّث `PUBLIC_ORIGIN` وعاود البناء والنشر. استعمل وسم Search Console ديال الدومين الجديد إلا بغيتي تثبت الملكية.
+Without Supabase keys, the bundled catalog is available in read-only mode; accounts, checkout, tracking, quotes, and admin operations stay disabled.
 
-المتجر يقدر يخدم بلا R2 باستعمال كتالوج مضمّن من 112 منتجاً؛ فهاد الوضع التعديلات والوسائط الجديدة ما كتتحفظش بين عمليات النشر. R2 اختيارية، وقد تُحتسب رسوم عند تجاوز الحصص المجانية. لوحة الإدارة مقفلة افتراضياً؛ ما تضبطش `CATALOG_OWNER_EMAIL` حتى تضيف مصادقة موثوقة وتخزيناً دائماً.
+## Supabase setup
 
-## تحديث الكتالوج
+1. In the Supabase SQL Editor, run `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_auth_profiles.sql`, `supabase/migrations/002_public_api_access.sql`, and `supabase/migrations/003_storefront_commerce.sql`, in that order. If the first three migrations were already applied, run only `003_storefront_commerce.sql`.
+2. Run `python scripts/generate_storefront_seed.py`, then run `supabase/seed_storefront.sql` in the SQL Editor. The seed contains the 100 products and configurable Morocco shipping zones.
+3. Install and log in to the Supabase CLI, then deploy the order Edge Function:
 
-النسخة فيها 112 منتجاً، منها 100 منتج من HTML المرفق. معاينات المنتجات الجديدة مولّدة وهي توضيحية. الكتالوج فيه التصفية حسب المادة والثمن والمفضّلة. تحديثات المنتجات كتحتاج R2 ومصادقة إدارة مفعّلة بشكل آمن.
+   ```sh
+   supabase link --project-ref pjcwzrfpxhhvxvocilim
+   supabase functions deploy create-order
+   ```
+
+   The function uses the project's URL, anon key, and service-role key. Ensure the service-role key is configured in the Supabase function environment; never put it in frontend code or GitHub Actions secrets.
+4. Configure email and/or SMS authentication in Supabase. Register the owner account, then promote that account's profile to the `admin` role in the SQL Editor:
+
+   ```sql
+   UPDATE public.profiles
+   SET role_id = (SELECT id FROM public.roles WHERE name = 'admin')
+   WHERE id = 'YOUR_AUTH_USER_UUID';
+   ```
+
+   Replace the placeholder with the UUID shown for the owner in Authentication → Users. Customer sign-up cannot grant itself admin rights.
+5. Add repository Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Settings → Secrets and variables → Actions. These are the public client URL and anon/publishable key only.
+
+## GitHub Pages
+
+The workflow in `.github/workflows/deploy-pages.yml` builds and deploys `web-dist` on pushes to `main`. In repository Settings → Pages, choose **GitHub Actions** as the build and deployment source. The Vite build uses `/3dprint/` as the project-site base and includes a 404 fallback for client-side routes.
+
+The expected Pages URL is <https://mouaad204.github.io/3dprint/>. GitHub Pages must be enabled for the repository before the Actions deployment can publish. Pages can host the read-only bundled catalog without Supabase; checkout and account features need the Supabase setup above.
+
+## Catalog and pricing
+
+`data/Print3D_catalog_100.csv` is the 100-product source. Run `python scripts/generate_storefront_seed.py` to regenerate the bundled fallback and `supabase/seed_storefront.sql`. The price calculator applies material cost, 15% waste, machine time, labor, packaging, a 55% target margin, upward rounding to 5 MAD, and a 45-MAD minimum. Internal costs are reserved for the admin interface and are excluded from the public product view.

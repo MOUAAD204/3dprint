@@ -1,3 +1,9 @@
 /dist/
 /.wrangler/
+/.env
+/.env.*
+!.env.example
+/.wrangler/
 /.openai/
+/node_modules/
+/web-dist/
