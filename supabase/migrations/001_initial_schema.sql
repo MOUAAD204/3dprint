@@ -101,6 +101,9 @@ SELECT
   is_active, seo_title, seo_description, created_at
 FROM products WHERE is_active = true;
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public_products_view TO anon, authenticated;
+
 CREATE TABLE IF NOT EXISTS product_images (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,

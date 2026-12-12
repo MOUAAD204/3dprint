@@ -12,8 +12,8 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    window.SUPABASE_URL = 'https://xhrkggkwhhmrceslrmhb.supabase.co';
-    window.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhocmtnZ2t3aGhtcmNlc2xybWhiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNzU2MzQsImV4cCI6MjExMjY1MTYzNH0.-PwQI815GToiqEak0Jj0agVmldQDp27i6nZCkq2Z7pg';
+    window.SUPABASE_URL = 'https://pjcwzrfpxhhvxvocilim.supabase.co';
+    window.SUPABASE_ANON_KEY = 'sb_publishable_zplvLBBXk_1Y9Op9Lt4Cxw_m7Eiic0E';
     window.supabaseClient = window.supabase
       ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY)
       : null;
@@ -417,12 +417,12 @@
         <div class="text-center space-y-1">
           <div class="text-xs text-[#14B8A6] font-bold">منطقة المالك المحمية • Print3D ERP</div>
           <h2 class="text-xl font-extrabold">تسجيل دخول لوحة التحكم الكاملة</h2>
-          <p class="text-xs text-gray-500">أدخل كلمة مرور الإدارة للتحكم الكامل في المنتجات، الأسعار، الطلبات، وإعدادات المتجر</p>
+          <p class="text-xs text-gray-500">سجّل الدخول بحساب Supabase الذي يملك صلاحية الإدارة</p>
         </div>
         <form onsubmit="loginAdmin(event)" class="space-y-3 text-sm">
-          <input id="admin-login-pass" type="password" required placeholder="كلمة مرور الإدارة" class="w-full rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-[#F3F4F6] dark:bg-gray-800" />
+          <input id="admin-login-email" type="email" autocomplete="username" required placeholder="البريد الإلكتروني" class="w-full rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-[#F3F4F6] dark:bg-gray-800" />
+          <input id="admin-login-pass" type="password" autocomplete="current-password" required placeholder="كلمة المرور" class="w-full rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-[#F3F4F6] dark:bg-gray-800" />
           <button type="submit" class="w-full py-3 rounded-xl bg-[#14B8A6] text-[#111827] font-extrabold hover:bg-[#0D9488] hover:text-white transition">دخول الإدارة</button>
-          <div class="text-[11px] text-center text-gray-400">كلمة المرور الافتراضية للتجربة: <code class="font-mono font-bold text-[#14B8A6]">admin123</code> (يمكنك تغييرها من الإعدادات)</div>
         </form>
       </div>
 
@@ -698,7 +698,6 @@
       users: [],
       customer: null,
       adminAuthed: false,
-      adminPass: 'admin123',
       adminProdSearch: '',
       coupons: [{ code: 'MARHABA10', pct: 10, active: true }],
       heroTitle: 'أفكارك تتحول إلى منتجات ثلاثية الأبعاد ملموسة',
@@ -1074,7 +1073,6 @@
           spools: state.spools,
           printJobs: state.printJobs,
           whatsapp: state.whatsapp,
-          adminPass: state.adminPass,
           coupons: state.coupons,
           heroTitle: state.heroTitle,
           heroSub: state.heroSub,
@@ -1099,7 +1097,6 @@
         if (Array.isArray(data.printJobs)) state.printJobs = data.printJobs;
         if (Array.isArray(data.coupons)) state.coupons = data.coupons;
         if (data.whatsapp) state.whatsapp = data.whatsapp;
-        if (data.adminPass) state.adminPass = data.adminPass;
         if (data.heroTitle) state.heroTitle = data.heroTitle;
         if (data.heroSub) state.heroSub = data.heroSub;
         if (Array.isArray(data.shippingZones)) {
@@ -1528,17 +1525,42 @@
     }
 
     // --- ADMIN AUTH & FULL CONTROL ---
-    function loginAdmin(e) {
+    async function loginAdmin(e) {
       e.preventDefault();
+      if (!window.supabaseClient) return showToast('خدمة تسجيل الدخول غير متاحة حالياً');
+      const email = document.getElementById('admin-login-email').value.trim().toLowerCase();
       const pass = document.getElementById('admin-login-pass').value;
-      if (pass !== state.adminPass) return showToast('كلمة مرور الإدارة غير صحيحة');
+      const { data, error } = await window.supabaseClient.auth.signInWithPassword({
+        email,
+        password: pass
+      });
+      if (error) return showToast(error.message);
+
+      const { data: profile, error: profileError } = await window.supabaseClient
+        .from('profiles')
+        .select('roles(name)')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      if (profileError) {
+        await window.supabaseClient.auth.signOut();
+        return showToast(profileError.message);
+      }
+      if (profile?.roles?.name !== 'admin') {
+        await window.supabaseClient.auth.signOut();
+        return showToast('هذا الحساب لا يملك صلاحية الإدارة');
+      }
+
       state.adminAuthed = true;
       document.getElementById('admin-login-pass').value = '';
       renderAdmin();
       showToast('تم تسجيل الدخول إلى لوحة التحكم');
     }
 
-    function logoutAdmin() {
+    async function logoutAdmin() {
+      if (window.supabaseClient) {
+        const { error } = await window.supabaseClient.auth.signOut();
+        if (error) return showToast(error.message);
+      }
       state.adminAuthed = false;
       renderAdmin();
       showToast('تم تسجيل الخروج من الإدارة');
@@ -1975,13 +1997,14 @@
       showToast('تم تحديث حد التوصيل المجاني');
     }
 
-    function changeAdminPass() {
+    async function changeAdminPass() {
       const np = document.getElementById('admin-new-pass').value.trim();
-      if (np.length < 4) return showToast('كلمة المرور يجب أن تكون 4 أحرف على الأقل');
-      state.adminPass = np;
-      saveStoreState();
+      if (np.length < 8) return showToast('كلمة المرور يجب أن تكون 8 أحرف على الأقل');
+      if (!window.supabaseClient) return showToast('خدمة تسجيل الدخول غير متاحة حالياً');
+      const { error } = await window.supabaseClient.auth.updateUser({ password: np });
+      if (error) return showToast(error.message);
       document.getElementById('admin-new-pass').value = '';
-      showToast('تم تحديث كلمة مرور الإدارة');
+      showToast('تم تحديث كلمة مرور حساب Supabase');
     }
 
     function saveHeroSettings() {
