@@ -41,12 +41,15 @@ storefront_path = root / "frontend" / "src" / "data" / "products.json"
 with storefront_path.open(encoding="utf-8") as f:
     storefront_products = json.load(f)
 seed_sql = (root / "supabase" / "seed_storefront.sql").read_text(encoding="utf-8")
+commerce_migration = (root / "supabase" / "migrations" / "003_storefront_commerce.sql").read_text(encoding="utf-8")
 with (root / "data" / "Print3D_catalog_100.csv").open(encoding="utf-8-sig", newline="") as f:
     source_products = {row["sku"]: row for row in csv.DictReader(f)}
 
 assert len(storefront_products) == 100, f"Expected 100 storefront products, got {len(storefront_products)}"
 assert len({p["sku"] for p in storefront_products}) == 100, "Duplicate storefront SKUs detected"
 assert len({p["category_slug"] for p in storefront_products}) == 11, "Storefront catalog must cover 11 categories"
+assert 'DROP POLICY IF EXISTS "Admins full access on products" ON public.products;' in commerce_migration, \
+    "Storefront migration must remove the legacy products policy that reads profiles as anon"
 product_insert = seed_sql.split("INSERT INTO public.products (", 1)[1].split(") VALUES", 1)[0]
 assert "internal_cost_mad" in product_insert and "estimated_profit_mad" in product_insert, \
     "Storefront seed must populate the legacy schema's required private cost columns"

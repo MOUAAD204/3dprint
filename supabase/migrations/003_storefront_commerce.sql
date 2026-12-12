@@ -530,6 +530,7 @@ DROP POLICY IF EXISTS "Admins manage profiles" ON public.profiles;
 CREATE POLICY "Admins manage profiles" ON public.profiles FOR ALL TO authenticated
   USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+DROP POLICY IF EXISTS "Admins full access on products" ON public.products;
 DROP POLICY IF EXISTS "Admins manage products" ON public.products;
 CREATE POLICY "Admins manage products" ON public.products FOR ALL TO authenticated
   USING (public.is_admin()) WITH CHECK (public.is_admin());
