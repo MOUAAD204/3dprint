@@ -39,17 +39,22 @@ for p in products:
 storefront_path = root / "frontend" / "src" / "data" / "products.json"
 with storefront_path.open(encoding="utf-8") as f:
     storefront_products = json.load(f)
+seed_sql = (root / "supabase" / "seed_storefront.sql").read_text(encoding="utf-8")
 with (root / "data" / "Print3D_catalog_100.csv").open(encoding="utf-8-sig", newline="") as f:
     source_products = {row["sku"]: row for row in csv.DictReader(f)}
 
 assert len(storefront_products) == 100, f"Expected 100 storefront products, got {len(storefront_products)}"
 assert len({p["sku"] for p in storefront_products}) == 100, "Duplicate storefront SKUs detected"
 assert len({p["category_slug"] for p in storefront_products}) == 11, "Storefront catalog must cover 11 categories"
+product_insert = seed_sql.split("INSERT INTO public.products (", 1)[1].split(") VALUES", 1)[0]
+assert "internal_cost_mad" in product_insert and "estimated_profit_mad" in product_insert, \
+    "Storefront seed must populate the legacy schema's required private cost columns"
 material_costs = {"PLA": 250, "PLA+": 260, "PETG": 280, "ABS": 280, "ASA": 300, "TPU": 350}
 for product in storefront_products:
     assert product["material_code"] in material_costs, f"Unknown material: {product['sku']}"
     assert isinstance(product["is_customizable"], bool), f"{product['sku']} customizable flag must be boolean"
-    assert not ({"filament_grams", "print_hours", "internal_cost", "labor_cost_mad", "packaging_cost_mad"} & product.keys()), \
+    assert not ({"filament_grams", "print_hours", "internal_cost", "internal_cost_mad", "estimated_profit_mad",
+                 "labor_cost_mad", "packaging_cost_mad"} & product.keys()), \
         f"{product['sku']} public fallback must not include internal pricing inputs"
     source = source_products[product["sku"]]
     material = float(source["grams"]) * material_costs[product["material_code"]] * 1.15 / 1000

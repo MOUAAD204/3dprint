@@ -83,6 +83,8 @@ def main():
                 "dimensions_mm": row["dimensions_mm"],
                 "price_mad": price,
                 "internal_cost": round(internal_cost, 2),
+                "internal_cost_mad": round(internal_cost, 2),
+                "estimated_profit_mad": round(price - internal_cost, 2),
                 "labor_cost_mad": labor_cost,
                 "packaging_cost_mad": packaging_cost,
                 "prep_days": int(row["prep_days"]),
@@ -103,7 +105,15 @@ def main():
         {
             key: value
             for key, value in product.items()
-            if key not in {"filament_grams", "print_hours", "internal_cost", "labor_cost_mad", "packaging_cost_mad"}
+            if key not in {
+                "filament_grams",
+                "print_hours",
+                "internal_cost",
+                "internal_cost_mad",
+                "estimated_profit_mad",
+                "labor_cost_mad",
+                "packaging_cost_mad",
+            }
         }
         for product in products
     ]
