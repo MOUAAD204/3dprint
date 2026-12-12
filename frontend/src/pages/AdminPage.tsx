@@ -3,7 +3,7 @@ import { Download, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { MATERIALS, ORDER_STATUSES } from "../lib/pricing";
-import { supabase } from "../lib/supabase";
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import type { Language, Material, Product, ShippingZone } from "../types";
 
 type Tab = "products" | "orders" | "pod" | "inventory" | "coupons" | "settings";
@@ -174,11 +174,36 @@ export function AdminPage({
   }, [editing?.material_code, editing?.filament_grams, editing?.print_hours, editing?.labor_cost_mad, editing?.packaging_cost_mad]);
 
   if (!user || !canEdit) {
+    const setupTitle = lang === "ar" ? "إدارة المتجر" : lang === "fr" ? "Gestion de la boutique" : "Owner administration";
+    const setupNotice = lang === "ar"
+      ? "لم يتم ربط إدارة المتجر بعد. اربط قاعدة بيانات Supabase ومفاتيح النشر لتفعيل دخول المالك وحفظ التغييرات."
+      : lang === "fr"
+        ? "La gestion de la boutique n’est pas encore connectée. Configurez Supabase et les clés de déploiement pour activer la connexion propriétaire et enregistrer les modifications."
+        : "Store management is not connected yet. Set up the Supabase database and deployment keys to enable owner sign-in and saved changes.";
     return (
       <main className="container page-main">
-        <div className="page-heading"><span className="section-kicker">Print3D</span><h1 className="page-title">Owner administration</h1></div>
-        <div className="notice">{user ? "This account does not have the admin role." : "Sign in with an owner account to access operations."}</div>
-        {!user && <Button onClick={onAuth}>Sign in</Button>}
+        <div className="page-heading"><span className="section-kicker">Print3D</span><h1 className="page-title">{setupTitle}</h1></div>
+        {!isSupabaseConfigured ? (
+          <div className="admin-form admin-section">
+            <div className="notice">{setupNotice}</div>
+            <div className="inline-actions">
+              <Button asChild variant="outline"><a href="https://supabase.com/dashboard/project/pjcwzrfpxhhvxvocilim/sql/new" target="_blank" rel="noreferrer">{lang === "ar" ? "فتح محرر SQL في Supabase" : lang === "fr" ? "Ouvrir l’éditeur SQL Supabase" : "Open Supabase SQL Editor"}</a></Button>
+              <Button asChild variant="outline"><a href="https://github.com/MOUAAD204/3dprint/settings/secrets/actions" target="_blank" rel="noreferrer">{lang === "ar" ? "إعداد مفاتيح النشر" : lang === "fr" ? "Configurer les clés de déploiement" : "Configure deployment keys"}</a></Button>
+            </div>
+            <p>{lang === "ar"
+              ? "شغّل ملفات ترحيل قاعدة البيانات بالترتيب، ثم أضف بيانات المنتجات وانشر الدالة create-order. أضف رابط المشروع ومفتاح anon العام فقط إلى GitHub Actions، ولا تضف مفتاح service-role إلى الموقع."
+              : lang === "fr"
+                ? "Exécutez les migrations dans l’ordre, chargez les produits et déployez la fonction create-order. Ajoutez uniquement l’URL du projet et la clé anon publique à GitHub Actions. N’ajoutez jamais la clé service-role au site."
+                : "Run the migrations in order, load the product seed, deploy the create-order function, then add only the Supabase project URL and public anon key to GitHub Actions. Never add the service-role key to the website."}</p>
+          </div>
+        ) : (
+          <>
+            <div className="notice">{user
+              ? lang === "ar" ? "هذا الحساب لا يملك صلاحية المدير." : lang === "fr" ? "Ce compte ne dispose pas du rôle administrateur." : "This account does not have the admin role."
+              : lang === "ar" ? "سجّل الدخول بحساب المالك للوصول إلى إدارة المتجر." : lang === "fr" ? "Connectez-vous avec le compte propriétaire pour gérer la boutique." : "Sign in with an owner account to access operations."}</div>
+            {!user && <Button onClick={onAuth}>{lang === "ar" ? "تسجيل الدخول" : lang === "fr" ? "Se connecter" : "Sign in"}</Button>}
+          </>
+        )}
       </main>
     );
   }

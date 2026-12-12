@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "./components/ui/dialog";
 import { Input } from "./components/ui/input";
 import { assetUrl } from "./lib/assets";
 import { CATEGORY_LABELS, COPY } from "./lib/i18n";
-import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { supabase } from "./lib/supabase";
 import type { CartLine, Language, OrderSummary, Product, ShippingZone, StoreSettings } from "./types";
 import { TrackPage } from "./pages/TrackPage";
 import { AccountPage } from "./pages/AccountPage";
@@ -388,11 +388,6 @@ function App() {
       {notice && (
         <div className="container" style={{ paddingTop: 14 }}>
           <div className="notice" role="status">{notice}</div>
-        </div>
-      )}
-      {!isSupabaseConfigured && (
-        <div className="container" style={{ paddingTop: 14 }}>
-          <div className="notice">{t.configuration}</div>
         </div>
       )}
       <Routes>
