@@ -20,8 +20,14 @@ Without Supabase keys, the bundled catalog is available in read-only mode; accou
 
 1. In the Supabase SQL Editor, run `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_auth_profiles.sql`, `supabase/migrations/002_public_api_access.sql`, `supabase/migrations/003_storefront_commerce.sql`, and `supabase/migrations/004_atomic_order_confirmation.sql`, in that order. If the earlier migrations are already applied, run only `004_atomic_order_confirmation.sql`.
 2. Run `python scripts/generate_storefront_seed.py`, then run `supabase/seed_storefront.sql` in the SQL Editor. The seed contains the 100 products and configurable Morocco shipping zones.
-3. Add a GitHub Actions repository secret named `SUPABASE_ACCESS_TOKEN` using a Supabase personal access token. The workflow deploys `create-order` on pushes to `main` when its source changes; you can also run it manually from Actions. Do not send or commit this token. The Edge Function itself must have the project's `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` configured in Supabase Function Secrets; never put the service-role key in frontend code or GitHub Actions.
+3. Install and log in to the Supabase CLI, then deploy the order Edge Function:
 
+   ```sh
+   supabase link --project-ref pjcwzrfpxhhvxvocilim
+   supabase functions deploy create-order
+   ```
+
+   The function uses the project's URL, anon key, and service-role key. Ensure the service-role key is configured in Supabase Function Secrets; never put it in frontend code or GitHub Actions secrets.
 4. Configure email and/or SMS authentication in Supabase. Register the owner account, then promote that account's profile to the `admin` role in the SQL Editor:
 
    ```sql

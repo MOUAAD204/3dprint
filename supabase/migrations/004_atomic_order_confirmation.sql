@@ -32,3 +32,4 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_order_with_confirmation(JSONB, UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_order_with_confirmation(JSONB, UUID) TO service_role;
+GRANT SELECT ON public.order_items TO service_role;
