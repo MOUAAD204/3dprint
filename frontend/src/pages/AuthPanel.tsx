@@ -18,7 +18,7 @@ export function AuthPanel({ lang, t, onDone, notify }: {
   onDone?: () => void;
   notify: (message: string) => void;
 }) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [identity, setIdentity] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -34,11 +34,25 @@ export function AuthPanel({ lang, t, onDone, notify }: {
     const identityValue = isEmail ? { email: identity.trim() } : { phone: normalizePhone(identity) };
     const phone = isEmail ? undefined : normalizePhone(identity);
     try {
+      if (mode === "reset") {
+        if (!isEmail) {
+          setMessage(lang === "ar" ? "أدخل البريد الإلكتروني لاستعادة كلمة المرور." : lang === "fr" ? "Saisissez votre e-mail pour réinitialiser le mot de passe." : "Enter your email to reset your password.");
+          return;
+        }
+        const redirectTo = new URL(`${import.meta.env.BASE_URL}account`, window.location.origin).toString();
+        const { error } = await supabase.auth.resetPasswordForEmail(identity.trim(), { redirectTo });
+        if (error) throw error;
+        setMessage(lang === "ar" ? "إذا كان الحساب موجودًا، فسيصلك رابط استعادة كلمة المرور." : lang === "fr" ? "Si le compte existe, un lien de réinitialisation vous sera envoyé." : "If the account exists, a password reset link will be sent.");
+        return;
+      }
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           ...identityValue,
           password,
-          options: { data: { full_name: fullName.trim(), phone } },
+          options: {
+            data: { full_name: fullName.trim(), phone },
+            emailRedirectTo: new URL(`${import.meta.env.BASE_URL}account`, window.location.origin).toString(),
+          },
         });
         if (error) throw error;
         if (!data.session) {
@@ -68,9 +82,10 @@ export function AuthPanel({ lang, t, onDone, notify }: {
       <form className="auth-form" onSubmit={(event) => void submit(event)}>
         {mode === "signup" && <label className="field-label">{t.name}<Input required value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={100} /></label>}
         <label className="field-label">{t.emailPhone}<Input required autoComplete="username" value={identity} onChange={(event) => setIdentity(event.target.value)} /></label>
-        <label className="field-label">{t.password}<Input required type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        {mode !== "reset" && <label className="field-label">{t.password}<Input required type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+        {mode === "signin" && <Button type="button" size="sm" variant="outline" onClick={() => { setMessage(""); setMode("reset"); }}>{lang === "ar" ? "نسيت كلمة المرور؟" : lang === "fr" ? "Mot de passe oublié ?" : "Forgot password?"}</Button>}
         {message && <div className="notice">{message}</div>}
-        <Button type="submit" disabled={busy}>{busy ? t.loading : mode === "signin" ? t.signIn : t.signUp}</Button>
+        <Button type="submit" disabled={busy}>{busy ? t.loading : mode === "signin" ? t.signIn : mode === "signup" ? t.signUp : lang === "ar" ? "إرسال رابط الاستعادة" : lang === "fr" ? "Envoyer le lien de réinitialisation" : "Send reset link"}</Button>
       </form>
     </>
   );
