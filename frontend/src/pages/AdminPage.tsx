@@ -1,13 +1,30 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Download, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { MATERIALS, ORDER_STATUSES } from "../lib/pricing";
+import { MATERIALS, ORDER_STATUSES, STATUS_LABELS } from "../lib/pricing";
+import { COPY } from "../lib/i18n";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
-import type { Language, Material, Product, ShippingZone } from "../types";
+import { AuthPanel } from "./AuthPanel";
+import type { Language, Material, OrderStatus, Product, ShippingZone } from "../types";
 
 type Tab = "products" | "orders" | "pod" | "inventory" | "coupons" | "settings";
-type AdminOrder = { id: string; order_number: string; customer_name: string; customer_phone: string; city: string; total_mad: number; status: string; tracking_number: string | null };
+type AdminOrderItem = { id: string; product_name_ar: string; quantity: number; unit_price_mad: number; selected_material: string; selected_color: string; selected_size: string };
+type AdminOrder = {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  customer_phone: string;
+  city: string;
+  shipping_address: string;
+  customer_notes: string | null;
+  total_mad: number;
+  status: OrderStatus;
+  tracking_number: string | null;
+  created_at: string;
+  order_items: AdminOrderItem[];
+};
 type PodRequest = { id: string; request_number: string; customer_name: string; customer_phone: string; project_description: string; status: string; quoted_price_mad: number | null; file_path: string | null };
 type Spool = { id: string; material_code: Material; brand: string; color_name: string; remaining_weight_g: number; purchase_price_mad: number; is_active: boolean };
 type PrintJob = { id: string; product_name: string; material_code: Material; estimated_grams: number; estimated_hours: number; status: string; filament_spool_id: string | null };
@@ -56,17 +73,17 @@ function fromDbProduct(row: Record<string, unknown>): Product {
 }
 
 export function AdminPage({
-  lang, user, isAdmin, onAuth, notify, products: publicProducts, onProductsChanged,
+  lang, user, isAdmin, initialTab = "products", notify, products: publicProducts, onProductsChanged,
 }: {
   lang: Language;
   user: { id: string; email?: string; phone?: string } | null;
   isAdmin: boolean;
-  onAuth: () => void;
+  initialTab?: Tab;
   notify: (message: string) => void;
   products: Product[];
   onProductsChanged: (products: Product[]) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("products");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [requests, setRequests] = useState<PodRequest[]>([]);
@@ -97,7 +114,7 @@ export function AdminPage({
     try {
       const results = await Promise.all([
         supabase.from("admin_products_view").select("*").order("sku"),
-        supabase.from("orders").select("id,order_number,customer_name,customer_phone,city,total_mad,status,tracking_number").order("created_at", { ascending: false }).limit(200),
+        supabase.from("orders").select("id,order_number,customer_name,customer_phone,city,shipping_address,customer_notes,total_mad,status,tracking_number,created_at,order_items(id,product_name_ar,quantity,unit_price_mad,selected_material,selected_color,selected_size)").order("created_at", { ascending: false }).limit(200),
         supabase.from("custom_pod_requests").select("id,request_number,customer_name,customer_phone,project_description,status,quoted_price_mad,file_path").order("created_at", { ascending: false }).limit(200),
         supabase.from("filament_spools").select("id,material_code,brand,color_name,remaining_weight_g,purchase_price_mad,is_active").order("created_at", { ascending: false }),
         supabase.from("print_jobs").select("id,product_name,material_code,estimated_grams,estimated_hours,status,filament_spool_id").order("id", { ascending: false }).limit(200),
@@ -127,6 +144,7 @@ export function AdminPage({
     } finally { setBusy(false); }
   }
 
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   useEffect(() => { void loadAdmin(); }, [canEdit]);
 
   useEffect(() => {
@@ -174,7 +192,7 @@ export function AdminPage({
   }, [editing?.material_code, editing?.filament_grams, editing?.print_hours, editing?.labor_cost_mad, editing?.packaging_cost_mad]);
 
   if (!user || !canEdit) {
-    const setupTitle = lang === "ar" ? "إدارة المتجر" : lang === "fr" ? "Gestion de la boutique" : "Owner administration";
+    const setupTitle = lang === "ar" ? "دخول مدير الموقع" : lang === "fr" ? "Connexion administrateur" : "Store owner sign in";
     const setupNotice = lang === "ar"
       ? "لم يتم ربط إدارة المتجر بعد. اربط قاعدة بيانات Supabase ومفاتيح النشر لتفعيل دخول المالك وحفظ التغييرات."
       : lang === "fr"
@@ -201,7 +219,8 @@ export function AdminPage({
             <div className="notice">{user
               ? lang === "ar" ? "هذا الحساب لا يملك صلاحية المدير." : lang === "fr" ? "Ce compte ne dispose pas du rôle administrateur." : "This account does not have the admin role."
               : lang === "ar" ? "سجّل الدخول بحساب المالك للوصول إلى إدارة المتجر." : lang === "fr" ? "Connectez-vous avec le compte propriétaire pour gérer la boutique." : "Sign in with an owner account to access operations."}</div>
-            {!user && <Button onClick={onAuth}>{lang === "ar" ? "تسجيل الدخول" : lang === "fr" ? "Se connecter" : "Sign in"}</Button>}
+            {!user && <div className="account-card"><AuthPanel lang={lang} t={COPY[lang]} notify={notify} /></div>}
+            {user && <Button asChild variant="outline"><Link to="/account">{lang === "ar" ? "تبديل الحساب من صفحة حسابي" : lang === "fr" ? "Changer de compte depuis Mon compte" : "Switch accounts from My account"}</Link></Button>}
           </>
         )}
       </main>
@@ -304,7 +323,11 @@ export function AdminPage({
   async function updateOrder(id: string, values: { status?: string; tracking_number?: string | null }) {
     if (!supabase) return;
     const { error } = await supabase.from("orders").update(values).eq("id", id);
-    if (error) notify(error.message); else await loadAdmin();
+    if (error) notify(error.message);
+    else {
+      notify(lang === "ar" ? "تم تحديث الطلب ويمكن للزبون متابعة حالته الآن." : lang === "fr" ? "Commande mise à jour. Le client peut maintenant suivre son statut." : "Order updated; the customer can now see its latest status.");
+      await loadAdmin();
+    }
   }
 
   async function updatePod(request: PodRequest, status: string, quoted: string) {
@@ -410,14 +433,14 @@ export function AdminPage({
   }
 
   const tabs: Array<[Tab, string]> = [
-    ["products", "Products"], ["orders", "Orders"], ["pod", "Custom quotes"],
+    ["products", "Products"], ["orders", lang === "ar" ? "الطلبات" : lang === "fr" ? "Commandes" : "Orders"], ["pod", "Custom quotes"],
     ["inventory", "Inventory / print queue"], ["coupons", "Coupons"], ["settings", "Store settings"],
   ];
 
   return (
     <main className="container page-main">
       <div className="page-heading admin-page-heading">
-        <div><span className="section-kicker">Print3D · {lang === "ar" ? "المالك" : lang === "fr" ? "Propriétaire" : "Owner"}</span><h1 className="page-title">{lang === "ar" ? "لوحة العمليات" : lang === "fr" ? "Gestion de la boutique" : "Operations dashboard"}</h1></div>
+        <div><span className="section-kicker">Print3D · {lang === "ar" ? "المالك" : lang === "fr" ? "Propriétaire" : "Owner"}</span><h1 className="page-title">{tab === "orders" ? (lang === "ar" ? "تأكيد الطلبات وتتبعها" : lang === "fr" ? "Confirmation et suivi des commandes" : "Confirm and track orders") : lang === "ar" ? "لوحة العمليات" : lang === "fr" ? "Gestion de la boutique" : "Operations dashboard"}</h1></div>
         <Button variant="outline" onClick={() => void loadAdmin()} disabled={busy}><RefreshCw size={16} />Refresh</Button>
       </div>
       <div className="admin-tabs" role="tablist">
@@ -477,11 +500,29 @@ export function AdminPage({
         </section>
       )}
 
-      {tab === "orders" && <section className="admin-section"><h2>Customer orders</h2><div className="table-wrap"><table className="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking number</th></tr></thead><tbody>
-        {orders.map((order) => <tr key={order.id}><td>{order.order_number}<small className="table-date">{order.city}</small></td><td>{order.customer_name}<small className="table-date">{order.customer_phone}</small></td><td>{order.total_mad} MAD</td>
-          <td><select className="select-control" value={order.status} onChange={(event) => void updateOrder(order.id, { status: event.target.value })}>{ORDER_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}</select></td>
-          <td><Input defaultValue={order.tracking_number ?? ""} placeholder="Tracking #" onBlur={(event) => { const value = event.target.value.trim(); if (value !== (order.tracking_number ?? "")) void updateOrder(order.id, { tracking_number: value || null }); }} /></td></tr>)}
-      </tbody></table></div></section>}
+      {tab === "orders" && <section className="admin-section"><h2>{lang === "ar" ? "طلبات الزبائن" : lang === "fr" ? "Commandes clients" : "Customer orders"}</h2>{orders.length ? <div className="table-wrap"><table className="data-table"><thead><tr>
+        <th>{lang === "ar" ? "الطلب والتفاصيل" : lang === "fr" ? "Commande et détails" : "Order details"}</th>
+        <th>{lang === "ar" ? "الزبون والتوصيل" : lang === "fr" ? "Client et livraison" : "Customer and delivery"}</th>
+        <th>{lang === "ar" ? "الإجمالي عند الاستلام" : lang === "fr" ? "Total à la livraison" : "COD total"}</th>
+        <th>{lang === "ar" ? "حالة الطلب" : lang === "fr" ? "Statut" : "Order status"}</th>
+        <th>{lang === "ar" ? "رقم التتبع" : lang === "fr" ? "Numéro de suivi" : "Tracking number"}</th>
+        <th>{lang === "ar" ? "الإجراء" : lang === "fr" ? "Action" : "Action"}</th>
+      </tr></thead><tbody>
+        {orders.map((order) => <tr key={order.id}>
+          <td><strong>{order.order_number}</strong><small className="table-date">{new Date(order.created_at).toLocaleString(lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-MA" : "en-US")}</small>
+            <details><summary>{lang === "ar" ? "عرض المنتجات والعنوان" : lang === "fr" ? "Voir les articles et l’adresse" : "View items and address"}</summary>
+              <p>{order.shipping_address}</p>
+              {order.order_items?.map((item) => <small className="table-date" key={item.id}>{item.product_name_ar} × {item.quantity} · {item.selected_material} · {item.selected_color} · {item.unit_price_mad} MAD</small>)}
+              {order.customer_notes && <small className="table-date">{lang === "ar" ? "ملاحظة" : lang === "fr" ? "Note" : "Note"}: {order.customer_notes}</small>}
+            </details>
+          </td>
+          <td>{order.customer_name}<small className="table-date">{order.customer_phone}</small><small className="table-date">{order.city}</small></td>
+          <td>{order.total_mad} MAD</td>
+          <td><select className="select-control" value={order.status} onChange={(event) => void updateOrder(order.id, { status: event.target.value as OrderStatus })}>{ORDER_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[lang][status]}</option>)}</select></td>
+          <td><Input defaultValue={order.tracking_number ?? ""} placeholder={lang === "ar" ? "رقم التتبع" : "Tracking #"} onBlur={(event) => { const value = event.target.value.trim(); if (value !== (order.tracking_number ?? "")) void updateOrder(order.id, { tracking_number: value || null }); }} /></td>
+          <td>{order.status === "received" && <Button size="sm" onClick={() => void updateOrder(order.id, { status: "confirmed" })}>{lang === "ar" ? "تأكيد الطلب" : lang === "fr" ? "Confirmer" : "Confirm order"}</Button>}</td>
+        </tr>)}
+      </tbody></table></div> : <div className="empty-state">{lang === "ar" ? "لا توجد طلبات حالياً." : lang === "fr" ? "Aucune commande pour le moment." : "No customer orders yet."}</div>}</section>}
 
       {tab === "pod" && <section className="admin-section"><h2>Custom print requests</h2><div className="table-wrap"><table className="data-table"><thead><tr><th>Request</th><th>Customer / project</th><th>File</th><th>Quote MAD</th><th>Status</th></tr></thead><tbody>
         {requests.map((request) => <PodRow key={request.id} request={request} onSave={updatePod} onFile={getCustomFile} />)}

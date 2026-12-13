@@ -83,6 +83,17 @@ export function TrackPage({ lang, t, whatsappNumber }: { lang: Language; t: Reco
             </div>
           )}
           {order.tracking_number && <div className="notice">{lang === "ar" ? "رقم التتبع" : lang === "fr" ? "Numéro de suivi" : "Tracking number"}: <strong>{order.tracking_number}</strong></div>}
+          {order.status_history?.length ? (
+            <div className="admin-section">
+              <h3>{lang === "ar" ? "سجل تحديثات الطلب" : lang === "fr" ? "Historique de la commande" : "Order update history"}</h3>
+              {order.status_history.map((event, index) => (
+                <div className="summary-line" key={`${event.status}-${event.created_at}-${index}`}>
+                  <span>{stageNames[lang][event.status] ?? event.status}</span>
+                  <small className="table-date">{new Date(event.created_at).toLocaleString(lang === "ar" ? "ar-MA" : lang === "fr" ? "fr-MA" : "en-US")}</small>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <div className="cart-summary">
             {(order.items ?? []).map((item, index) => (
               <div className="summary-line" key={`${item.product_name_ar}-${index}`}><span>{item.product_name_ar} × {item.quantity} · {item.selected_material} · {item.selected_color}</span><span>{item.unit_price_mad} MAD</span></div>

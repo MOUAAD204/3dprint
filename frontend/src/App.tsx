@@ -504,7 +504,8 @@ function App() {
         <Route path="/track" element={<TrackPage lang={lang} t={t} whatsappNumber={settings.whatsapp_number} />} />
         <Route path="/account" element={<AccountPage lang={lang} t={t} user={user} profile={profile} notify={notify} />} />
         <Route path="/custom" element={<CustomRequestPage lang={lang} t={t} user={user} onAuth={() => setAuthOpen(true)} notify={notify} />} />
-        <Route path="/admin" element={<AdminPage lang={lang} user={user} isAdmin={isAdmin} onAuth={() => setAuthOpen(true)} notify={notify} products={products} onProductsChanged={setProducts} />} />
+        <Route path="/admin" element={<AdminPage lang={lang} user={user} isAdmin={isAdmin} notify={notify} products={products} onProductsChanged={setProducts} />} />
+        <Route path="/admin/orders" element={<AdminPage lang={lang} user={user} isAdmin={isAdmin} initialTab="orders" notify={notify} products={products} onProductsChanged={setProducts} />} />
         <Route path="*" element={<main className="container page-main"><h1 className="page-title">{t.noResults}</h1><Button asChild><Link to="/">{t.back}</Link></Button></main>} />
       </Routes>
 
@@ -514,7 +515,7 @@ function App() {
             <Link to="/" className="brand-mark"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" /><span dir="ltr">Print<span>3D</span></span></Link>
             <p>{t.footerDescription}</p>
           </div>
-          <div><h3>{t.store}</h3><p><Link to="/#catalog">{t.categories}</Link><br /><Link to="/custom">{t.custom}</Link><br /><Link to="/track">{t.tracking}</Link></p></div>
+          <div><h3>{t.store}</h3><p><Link to="/#catalog">{t.categories}</Link><br /><Link to="/custom">{t.custom}</Link><br /><Link to="/track">{t.tracking}</Link><br /><Link to="/admin">{lang === "ar" ? "دخول مدير الموقع" : lang === "fr" ? "Connexion administrateur" : "Store owner sign in"}</Link></p></div>
           <div><h3>{t.cod}</h3><p>Morocco · MAD<br /><a href={whatsappHref} dir="ltr" target="_blank" rel="noreferrer">0609628369</a><br /><a href={whatsappHref} target="_blank" rel="noreferrer">{t.contactLabel}</a></p></div>
         </div>
         <div className="container footer-bottom">© {new Date().getFullYear()} Print3D · تصنيع حسب الطلب · COD</div>

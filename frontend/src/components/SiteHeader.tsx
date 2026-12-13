@@ -46,7 +46,7 @@ export function SiteHeader({ lang, setLang, dark, setDark, cartCount, openCart, 
           <Link className="icon-button" to="/account" aria-label={isSignedIn ? t.account : t.signIn}>
             <UserRound size={18} />
           </Link>
-          {isAdmin && <Link className="icon-button admin-nav" to="/admin" aria-label={t.admin}>⚙</Link>}
+          {isAdmin && <Link className="icon-button admin-nav" to="/admin/orders" aria-label={t.admin}>⚙</Link>}
           <Button className="cart-trigger" size="icon" variant="outline" type="button" onClick={openCart} aria-label={`${t.cart} (${cartCount})`}>
             <ShoppingBag size={18} />
             <span className="cart-count">{cartCount}</span>
