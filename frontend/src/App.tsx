@@ -107,6 +107,9 @@ function App() {
   const [user, setUser] = useState<{ id: string; email?: string; phone?: string } | null>(null);
   const [profile, setProfile] = useState<{ full_name?: string; phone?: string; city?: string } | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [products, setProducts] = useState<Product[]>(fallbackProducts);
   const [zones, setZones] = useState<ShippingZone[]>(defaultZones);
   const [settings, setSettings] = useState<StoreSettings>(defaultSettings);
@@ -195,7 +198,11 @@ function App() {
       }
     };
     void client.auth.getSession().then(({ data }) => loadAuth(data.session?.user.id ?? null));
-    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+    if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
+      setPasswordRecoveryOpen(true);
+    }
+    const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") setPasswordRecoveryOpen(true);
       void loadAuth(session?.user.id ?? null);
     });
     return () => { active = false; authListener.subscription.unsubscribe(); };
@@ -362,6 +369,19 @@ function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function updateRecoveredPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || recoveryPassword.length < 8) return;
+    setRecoveryBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+    setRecoveryBusy(false);
+    if (error) { notify(error.message); return; }
+    setPasswordRecoveryOpen(false);
+    setRecoveryPassword("");
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    notify(lang === "ar" ? "تم تحديث كلمة المرور." : lang === "fr" ? "Mot de passe mis à jour." : "Password updated.");
   }
 
   const filteredProducts = useMemo(() => {
@@ -628,6 +648,17 @@ function App() {
         <DialogContent>
           <DialogTitle className="dialog-heading">{t.signIn}</DialogTitle>
           <AuthPanel lang={lang} t={t} onDone={() => setAuthOpen(false)} notify={notify} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={passwordRecoveryOpen} onOpenChange={setPasswordRecoveryOpen}>
+        <DialogContent>
+          <DialogTitle className="dialog-heading">{lang === "ar" ? "تعيين كلمة مرور جديدة" : lang === "fr" ? "Définir un nouveau mot de passe" : "Set a new password"}</DialogTitle>
+          <form className="auth-form" onSubmit={(event) => void updateRecoveredPassword(event)}>
+            <label className="field-label">{lang === "ar" ? "كلمة المرور الجديدة" : lang === "fr" ? "Nouveau mot de passe" : "New password"}
+              <Input required type="password" autoComplete="new-password" minLength={8} value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} />
+            </label>
+            <Button type="submit" disabled={recoveryBusy}>{recoveryBusy ? t.loading : lang === "ar" ? "حفظ كلمة المرور" : lang === "fr" ? "Enregistrer le mot de passe" : "Save password"}</Button>
+          </form>
         </DialogContent>
       </Dialog>
       {toast && <div className="toast" role="status">{toast}</div>}
