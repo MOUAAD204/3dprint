@@ -318,7 +318,15 @@ function App() {
           })),
         },
       });
-      if (error || !data) throw new Error(error?.message ?? t.error);
+      if (error) {
+        let message = error.message;
+        if ("context" in error && error.context instanceof Response) {
+          const responseBody = await error.context.clone().json().catch(() => null);
+          if (responseBody && typeof responseBody.error === "string") message = responseBody.error;
+        }
+        throw new Error(message);
+      }
+      if (!data) throw new Error(t.error);
       const order = data as OrderSummary;
       setNewOrder(order);
       setCart([]);
