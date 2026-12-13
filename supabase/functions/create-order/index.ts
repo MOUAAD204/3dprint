@@ -43,7 +43,7 @@ Deno.serve(async (request) => {
     const adminClient = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: order, error: createError } = await adminClient.rpc("create_order", {
+    const { data: order, error: createError } = await adminClient.rpc("create_order_with_confirmation", {
       p_payload: payload,
       p_customer_id: customerId,
     });
@@ -52,16 +52,7 @@ Deno.serve(async (request) => {
       return respond({ error: createError.message }, 400);
     }
 
-    const { data: items, error: itemsError } = await adminClient
-      .from("order_items")
-      .select("product_name_ar, quantity, unit_price_mad, selected_material, selected_color")
-      .eq("order_id", order.id);
-    if (itemsError) {
-      console.error("order item lookup failed:", itemsError.message);
-      return respond({ error: "The order was created, but its confirmation details could not be loaded." }, 500);
-    }
-
-    return respond({ ...order, items }, 201);
+    return respond(order, 201);
   } catch (error) {
     console.error("create-order request failed:", error);
     return respond({ error: "The order could not be processed. Check the submitted fields." }, 400);
