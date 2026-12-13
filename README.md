@@ -1,6 +1,6 @@
 # Print3D
 
-Print3D is an Arabic-first, mobile-friendly storefront for made-to-order FDM 3D-printed products in Morocco. It includes a 100-product catalog, French and English interface options, cash-on-delivery checkout, order tracking, custom-print requests, customer accounts, and an admin interface backed by Supabase.
+Print3D is an Arabic-first, mobile-friendly storefront for made-to-order FDM 3D-printed products in Morocco. It includes a 100-product catalog, French and English interface options, cash-on-delivery checkout, customer order confirmation and tracking, custom-print requests, customer accounts, and a protected owner interface backed by Supabase.
 
 ## Local development
 
@@ -37,6 +37,7 @@ Without Supabase keys, the bundled catalog is available in read-only mode; accou
    ```
 
    Replace the placeholder with the UUID shown for the owner in Authentication → Users. Customer sign-up cannot grant itself admin rights.
+   The owner signs in at `/admin`; `/admin/orders` opens the order-confirmation workspace. Customers can look up an order at `/track` using its order number and phone number.
 5. Add repository Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Settings → Secrets and variables → Actions. These are the public client URL and anon/publishable key only.
 
 ## GitHub Pages

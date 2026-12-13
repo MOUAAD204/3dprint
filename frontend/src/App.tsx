@@ -325,7 +325,6 @@ function App() {
       setDiscount(0);
       setCoupon("");
       setCheckoutMode(false);
-      setCartOpen(false);
       const lines = (order.items ?? []).map((item) =>
         `• ${item.product_name_ar} × ${item.quantity} | ${item.selected_material}, ${item.selected_color} | ${money(item.unit_price_mad, lang)}`,
       );
