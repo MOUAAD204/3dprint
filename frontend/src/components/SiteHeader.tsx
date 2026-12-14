@@ -1,4 +1,4 @@
-import { Moon, ShoppingBag, Sun, UserRound } from "lucide-react";
+import { Moon, PackageSearch, Shapes, ShoppingBag, Sun, UserRound, Printer, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Language } from "../types";
 import { Button } from "./ui/button";
@@ -24,10 +24,22 @@ export function SiteHeader({ lang, setLang, dark, setDark, cartCount, openCart, 
           <span dir="ltr">Print<span>3D</span></span>
         </Link>
         <nav className="nav-links" aria-label="Main navigation">
-          <Link to="/">{t.store}</Link>
-          <Link to="/#catalog">{t.categories}</Link>
-          <Link to="/custom">{t.custom}</Link>
-          <Link to="/track">{t.tracking}</Link>
+          <Link to="/">
+            <Store className="nav-link-icon" aria-hidden="true" />
+            <span>{t.store}</span>
+          </Link>
+          <Link to="/#catalog">
+            <Shapes className="nav-link-icon" aria-hidden="true" />
+            <span>{t.categories}</span>
+          </Link>
+          <Link to="/custom">
+            <Printer className="nav-link-icon" aria-hidden="true" />
+            <span>{t.custom}</span>
+          </Link>
+          <Link to="/track">
+            <PackageSearch className="nav-link-icon" aria-hidden="true" />
+            <span>{t.tracking}</span>
+          </Link>
         </nav>
         <div className="nav-actions">
           <select
